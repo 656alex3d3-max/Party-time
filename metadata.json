@@ -1,0 +1,6 @@
+{
+  "name": "Party Time Agenda",
+  "description": "Agenda electrónica interactiva para renta de sillas y mesas con alarmas anticipadas un día antes, sonidos y notificaciones del sistema.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

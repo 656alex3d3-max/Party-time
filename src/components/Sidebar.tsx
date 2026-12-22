@@ -101,9 +101,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   );
 
   const content = (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-rose-200/70 w-64">
+    <div className="flex h-full flex-col justify-between bg-gradient-to-b from-white via-rose-50/35 to-amber-50/45 border-r-2 border-rose-200/80 w-64">
       <div>
-        <div className="flex items-center justify-between px-5 h-16 bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 text-white">
+        <div className="flex items-center justify-between px-5 h-16 bg-gradient-to-r from-rose-600 via-fuchsia-600 to-amber-500 text-white shadow-xs">
           <div className="flex items-center gap-2.5 shrink-0">
             <svg
               width="28"
@@ -190,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      <div className="p-4 border-t border-amber-200/80 space-y-3 bg-gradient-to-b from-amber-50/80 to-rose-50/50">
+      <div className="p-4 border-t-2 border-amber-200/80 space-y-3 bg-gradient-to-br from-amber-100/75 via-rose-50/70 to-violet-50/60">
         <div className="space-y-1">
           <p className="text-xs font-bold text-stone-900 truncate">{sessionUser.displayName}</p>
           <p className="text-[11px] font-semibold text-violet-700">

@@ -3,6 +3,7 @@ import { ActiveAlarmBanner } from './components/ActiveAlarmBanner';
 import { AlertsSoundView } from './components/AlertsSoundView';
 import { AuthScreen } from './components/AuthScreen';
 import { CalendarAgendaView } from './components/CalendarAgendaView';
+import { ConfirmActionModal } from './components/ConfirmActionModal';
 import { InventoryView } from './components/InventoryView';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { OrderDetailDrawer } from './components/OrderDetailDrawer';
@@ -12,26 +13,34 @@ import { Sidebar } from './components/Sidebar';
 import { ToastBar, ToastMessage } from './components/ToastBar';
 import { TopBar } from './components/TopBar';
 import { UsersView } from './components/UsersView';
-import { DEFAULT_ALARM_SETTINGS, INITIAL_INVENTORY } from './data/initialData';
+import { DEFAULT_ALARM_SETTINGS } from './data/initialData';
 import {
   ActiveTab,
   AlarmSettings,
   AppNotification,
   ConnectedDevice,
   InventoryItem,
+  ItemCategory,
+  PackageLineItem,
   RentalOrder,
+  RentalPackage,
   SessionUser,
 } from './types/rental';
 import {
   broadcastServerAlert,
+  createServerInventoryItem,
   createServerOrder,
+  createServerPackage,
+  deleteServerInventoryItem,
   deleteServerOrder,
+  deleteServerPackage,
   fetchAuthStatus,
   fetchSharedState,
   getAuthToken,
   setAuthToken,
   updateServerInventoryItem,
   updateServerOrder,
+  updateServerPackage,
 } from './utils/apiClient';
 import {
   addDays,
@@ -90,7 +99,15 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateString(new Date()));
 
   const [orders, setOrders] = useState<RentalOrder[]>([]);
-  const [inventory, setInventory] = useState<InventoryItem[]>(() => INITIAL_INVENTORY);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [packages, setPackages] = useState<RentalPackage[]>([]);
+  const [confirmState, setConfirmState] = useState<
+    | { kind: 'cancel-order'; order: RentalOrder }
+    | { kind: 'delete-order'; order: RentalOrder }
+    | { kind: 'delete-inventory'; item: InventoryItem }
+    | { kind: 'delete-package'; pkg: RentalPackage }
+    | null
+  >(null);
   const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(() => {
     const loaded = loadLocalPref(LOCAL_PREF_KEYS.settings, () => DEFAULT_ALARM_SETTINGS);
     const validProfiles = ['phone_alarm', 'party_marimba', 'celebration_bell', 'dispatch_alert'];
@@ -291,6 +308,7 @@ export default function App() {
       .then((res) => {
         setOrders(res.orders);
         setInventory(res.inventory);
+        setPackages(res.packages || []);
       })
       .catch(() => {
         // WS init also hydrates state
@@ -308,6 +326,7 @@ export default function App() {
       if (event.type === 'init') {
         setOrders(event.orders);
         setInventory(event.inventory);
+        setPackages(event.packages || []);
         setDevices(event.devices);
         return;
       }
@@ -350,11 +369,13 @@ export default function App() {
                 ? 'Entregada'
                 : event.order.status === 'recogido'
                   ? 'Recogida'
-                  : 'Actualizada';
+                  : event.order.status === 'cancelado'
+                    ? 'Cancelada'
+                    : 'Actualizada';
           toast(
             `${event.order.eventType} (${event.order.folio})`,
             `Estado: ${statusLabel} · Actualizado por ${event.actor}.`,
-            'success'
+            event.order.status === 'cancelado' ? 'alarm' : 'success'
           );
         }
         return;
@@ -368,6 +389,11 @@ export default function App() {
 
       if (event.type === 'inventory:updated') {
         setInventory(event.inventory);
+        return;
+      }
+
+      if (event.type === 'packages:updated') {
+        setPackages(event.packages);
         return;
       }
 
@@ -642,11 +668,60 @@ export default function App() {
     }
   };
 
+  const handleCancelOrder = async (orderId: string) => {
+    stopAllAlarmAudio();
+    try {
+      const res = await updateServerOrder(orderId, {
+        status: 'cancelado',
+        alarmAckAt: new Date().toISOString(),
+      });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      pushToast(
+        `Renta cancelada (${res.order.folio})`,
+        'El equipo quedó liberado en el inventario y se notificó al equipo.',
+        'alarm'
+      );
+    } catch (err) {
+      pushToast(
+        'No se pudo cancelar',
+        err instanceof Error ? err.message : 'Requiere permisos de administrador.',
+        'alarm'
+      );
+    }
+  };
+
+  const handleReactivateOrder = async (orderId: string) => {
+    unlockAudio();
+    try {
+      const res = await updateServerOrder(orderId, {
+        status: 'pendiente',
+        alarmAckAt: null,
+        alarmSnoozedUntil: null,
+      });
+      firedAlarmIdsRef.current.delete(orderId);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      pushToast(
+        `Renta reactivada (${res.order.folio})`,
+        'Volvió a quedar activa en el calendario.',
+        'success'
+      );
+    } catch (err) {
+      pushToast(
+        'No se pudo reactivar',
+        err instanceof Error ? err.message : 'Requiere permisos de administrador.',
+        'alarm'
+      );
+    }
+  };
+
   const handleDeleteOrder = async (orderId: string) => {
     try {
       await deleteServerOrder(orderId);
       setOrders((prev) => prev.filter((o) => o.id !== orderId));
       firedAlarmIdsRef.current.delete(orderId);
+      if (detailOrderId === orderId) {
+        setDetailOrderId(null);
+      }
       pushToast('Renta eliminada', 'Se actualizó la agenda en todos los dispositivos.', 'success');
     } catch (err) {
       pushToast(
@@ -770,36 +845,130 @@ export default function App() {
     }
   };
 
-  const handleUpdateStock = async (itemId: string, newTotalStock: number) => {
+  const handleCreateInventoryItem = async (params: {
+    name: string;
+    category: ItemCategory;
+    unitPrice: number;
+    totalStock: number;
+    description: string;
+  }): Promise<boolean> => {
+    try {
+      const res = await createServerInventoryItem(params);
+      setInventory(res.inventory);
+      if (alarmSettings.soundEnabled) playSuccessTone(alarmSettings.volume);
+      pushToast(
+        'Artículo agregado',
+        `«${res.item.name}» ya está disponible en el inventario.`,
+        'success'
+      );
+      return true;
+    } catch (err) {
+      pushToast(
+        'No se pudo agregar',
+        err instanceof Error ? err.message : 'Requiere administrador.',
+        'alarm'
+      );
+      return false;
+    }
+  };
+
+  const handleUpdateInventoryItem = async (
+    itemId: string,
+    patch: {
+      name?: string;
+      category?: ItemCategory;
+      description?: string;
+      unitPrice?: number;
+      totalStock?: number;
+    }
+  ) => {
     setInventory((prev) =>
-      prev.map((item) =>
-        item.id === itemId ? { ...item, totalStock: newTotalStock } : item
-      )
+      prev.map((item) => (item.id === itemId ? { ...item, ...patch } : item))
     );
     try {
-      const res = await updateServerInventoryItem(itemId, { totalStock: newTotalStock });
+      const res = await updateServerInventoryItem(itemId, patch);
       setInventory(res.inventory);
     } catch (err) {
       pushToast(
-        'Error al actualizar stock',
+        'Error al actualizar artículo',
         err instanceof Error ? err.message : 'Requiere administrador.',
         'alarm'
       );
     }
   };
 
-  const handleUpdatePrice = async (itemId: string, newUnitPrice: number) => {
-    setInventory((prev) =>
-      prev.map((item) =>
-        item.id === itemId ? { ...item, unitPrice: newUnitPrice } : item
-      )
-    );
+  const handleDeleteInventoryItem = async (itemId: string) => {
     try {
-      const res = await updateServerInventoryItem(itemId, { unitPrice: newUnitPrice });
+      const res = await deleteServerInventoryItem(itemId);
       setInventory(res.inventory);
+      pushToast('Artículo eliminado', 'Se actualizó el catálogo en todos los dispositivos.', 'success');
     } catch (err) {
       pushToast(
-        'Error al actualizar precio',
+        'No se pudo eliminar',
+        err instanceof Error ? err.message : 'Requiere administrador.',
+        'alarm'
+      );
+    }
+  };
+
+  const handleCreatePackage = async (params: {
+    name: string;
+    description: string;
+    price: number;
+    items: PackageLineItem[];
+  }): Promise<boolean> => {
+    try {
+      const res = await createServerPackage(params);
+      setPackages(res.packages);
+      if (alarmSettings.soundEnabled) playSuccessTone(alarmSettings.volume);
+      pushToast(
+        'Paquete creado',
+        `«${res.pkg.name}» ya está listo para usar en tus rentas.`,
+        'success'
+      );
+      return true;
+    } catch (err) {
+      pushToast(
+        'No se pudo crear el paquete',
+        err instanceof Error ? err.message : 'Requiere administrador.',
+        'alarm'
+      );
+      return false;
+    }
+  };
+
+  const handleUpdatePackage = async (
+    id: string,
+    patch: {
+      name: string;
+      description: string;
+      price: number;
+      items: PackageLineItem[];
+    }
+  ): Promise<boolean> => {
+    try {
+      const res = await updateServerPackage(id, patch);
+      setPackages(res.packages);
+      pushToast('Paquete actualizado', `«${res.pkg.name}» se guardó correctamente.`, 'success');
+      return true;
+    } catch (err) {
+      pushToast(
+        'No se pudo actualizar el paquete',
+        err instanceof Error ? err.message : 'Requiere administrador.',
+        'alarm'
+      );
+      return false;
+    }
+  };
+
+  const handleDeletePackage = async (id: string) => {
+    try {
+      const res = await deleteServerPackage(id);
+      setPackages(res.packages);
+      pushToast('Paquete eliminado', 'Se actualizó la lista de paquetes.', 'success');
+    } catch (err) {
+      pushToast(
+        'No se pudo eliminar',
         err instanceof Error ? err.message : 'Requiere administrador.',
         'alarm'
       );
@@ -847,7 +1016,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#FFF8F3] text-stone-900">
+    <div className="min-h-screen flex bg-gradient-to-br from-[#FFF4F7] via-[#FFF9EE] to-[#EFFBF8] text-stone-900">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -937,6 +1106,8 @@ export default function App() {
               onMarkInProgress={handleMarkInProgress}
               onMarkDelivered={handleMarkDelivered}
               onMarkPickedUp={handleMarkPickedUp}
+              onRequestCancelOrder={(ord) => setConfirmState({ kind: 'cancel-order', order: ord })}
+              onRequestDeleteOrder={(ord) => setConfirmState({ kind: 'delete-order', order: ord })}
               onBroadcastOrderAlert={handleBroadcastOrderAlert}
               leadHours={alarmSettings.leadHours}
             />
@@ -953,6 +1124,9 @@ export default function App() {
               onMarkInProgress={handleMarkInProgress}
               onMarkDelivered={handleMarkDelivered}
               onMarkPickedUp={handleMarkPickedUp}
+              onRequestCancelOrder={(ord) => setConfirmState({ kind: 'cancel-order', order: ord })}
+              onReactivateOrder={handleReactivateOrder}
+              onRequestDeleteOrder={(ord) => setConfirmState({ kind: 'delete-order', order: ord })}
               onNewOrder={() => {
                 unlockAudio();
                 setEditingOrder(null);
@@ -965,10 +1139,15 @@ export default function App() {
           {activeTab === 'inventario' && (
             <InventoryView
               inventory={inventory}
+              packages={packages}
               orders={orders}
               userRole={sessionUser.role}
-              onUpdateStock={handleUpdateStock}
-              onUpdatePrice={handleUpdatePrice}
+              onCreateItem={handleCreateInventoryItem}
+              onUpdateItem={handleUpdateInventoryItem}
+              onRequestDeleteItem={(item) => setConfirmState({ kind: 'delete-inventory', item })}
+              onCreatePackage={handleCreatePackage}
+              onUpdatePackage={handleUpdatePackage}
+              onRequestDeletePackage={(pkg) => setConfirmState({ kind: 'delete-package', pkg })}
             />
           )}
 
@@ -1030,9 +1209,11 @@ export default function App() {
             setEditingOrder(null);
           }}
           inventory={inventory}
+          packages={packages}
           orders={orders}
           defaultDate={modalDefaultDate}
           editingOrder={editingOrder}
+          onGoToInventory={() => setActiveTab('inventario')}
           onSave={handleSaveOrder}
         />
       )}
@@ -1046,11 +1227,64 @@ export default function App() {
           setEditingOrder(ord);
           setOrderModalOpen(true);
         }}
-        onDelete={handleDeleteOrder}
+        onRequestCancel={(ord) => setConfirmState({ kind: 'cancel-order', order: ord })}
+        onReactivate={handleReactivateOrder}
+        onRequestDelete={(ord) => setConfirmState({ kind: 'delete-order', order: ord })}
         onMarkInProgress={handleMarkInProgress}
         onMarkDelivered={handleMarkDelivered}
         onMarkPickedUp={handleMarkPickedUp}
         onBroadcastOrderAlert={handleBroadcastOrderAlert}
+      />
+
+      <ConfirmActionModal
+        open={confirmState !== null}
+        variant={confirmState?.kind === 'cancel-order' ? 'warning' : 'danger'}
+        title={
+          confirmState?.kind === 'cancel-order'
+            ? `Cancelar renta ${confirmState.order.folio}`
+            : confirmState?.kind === 'delete-order'
+              ? `Eliminar renta ${confirmState.order.folio}`
+              : confirmState?.kind === 'delete-inventory'
+                ? 'Eliminar artículo del inventario'
+                : confirmState?.kind === 'delete-package'
+                  ? 'Eliminar paquete'
+                  : ''
+        }
+        description={
+          confirmState?.kind === 'cancel-order'
+            ? `La renta de ${confirmState.order.clientName} (${confirmState.order.eventType}) quedará marcada como Cancelada y su equipo volverá a estar disponible. Podrás reactivarla más tarde si cambia de opinión.`
+            : confirmState?.kind === 'delete-order'
+              ? `Se eliminará permanentemente la renta de ${confirmState.order.clientName} (${confirmState.order.eventType}) en todos los dispositivos. Esta acción no se puede deshacer.`
+              : confirmState?.kind === 'delete-inventory'
+                ? `Se quitará «${confirmState.item.name}» de tu catálogo de inventario en todos los dispositivos. Las rentas ya guardadas conservarán su resumen.`
+                : confirmState?.kind === 'delete-package'
+                  ? `Se eliminará el paquete «${confirmState.pkg.name}» en todos los dispositivos. Los artículos individuales de tu inventario no se borran.`
+                  : ''
+        }
+        confirmLabel={
+          confirmState?.kind === 'cancel-order'
+            ? 'Sí, cancelar renta'
+            : confirmState?.kind === 'delete-order'
+              ? 'Sí, eliminar renta'
+              : confirmState?.kind === 'delete-package'
+                ? 'Sí, eliminar paquete'
+                : 'Sí, eliminar artículo'
+        }
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          const current = confirmState;
+          setConfirmState(null);
+          if (!current) return;
+          if (current.kind === 'cancel-order') {
+            handleCancelOrder(current.order.id);
+          } else if (current.kind === 'delete-order') {
+            handleDeleteOrder(current.order.id);
+          } else if (current.kind === 'delete-inventory') {
+            handleDeleteInventoryItem(current.item.id);
+          } else if (current.kind === 'delete-package') {
+            handleDeletePackage(current.pkg.id);
+          }
+        }}
       />
 
       <NotificationDrawer

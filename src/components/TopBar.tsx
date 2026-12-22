@@ -59,7 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const totalBadge = unreadCount + activeAlarmsCount + (timerRinging ? 1 : 0);
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-gradient-to-r from-white via-rose-50/55 to-amber-50/60 backdrop-blur-sm border-b border-rose-200/70 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 h-16 bg-gradient-to-r from-rose-50/90 via-white/95 to-amber-50/90 backdrop-blur-sm border-b-2 border-rose-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"

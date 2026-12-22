@@ -8,9 +8,11 @@ import {
   MapPin,
   PackageCheck,
   Phone,
+  RotateCcw,
   Trash2,
   Truck,
   X,
+  XCircle,
 } from 'lucide-react';
 import { RentalOrder, UserRole } from '../types/rental';
 import {
@@ -25,7 +27,9 @@ interface OrderDetailDrawerProps {
   onClose: () => void;
   leadHours: number;
   onEdit: (order: RentalOrder) => void;
-  onDelete: (orderId: string) => void;
+  onRequestCancel: (order: RentalOrder) => void;
+  onReactivate: (orderId: string) => void;
+  onRequestDelete: (order: RentalOrder) => void;
   onMarkInProgress: (orderId: string) => void;
   onMarkDelivered: (orderId: string) => void;
   onMarkPickedUp: (orderId: string) => void;
@@ -38,7 +42,9 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
   onClose,
   leadHours,
   onEdit,
-  onDelete,
+  onRequestCancel,
+  onReactivate,
+  onRequestDelete,
   onMarkInProgress,
   onMarkDelivered,
   onMarkPickedUp,
@@ -124,14 +130,26 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 <span>Marcar recogida</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onBroadcastOrderAlert(order)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition-colors"
-            >
-              <BellRing className="w-4 h-4 text-amber-600" />
-              <span>Alertar dispositivos</span>
-            </button>
+            {order.status !== 'cancelado' && (
+              <button
+                type="button"
+                onClick={() => onBroadcastOrderAlert(order)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition-colors"
+              >
+                <BellRing className="w-4 h-4 text-amber-600" />
+                <span>Alertar dispositivos</span>
+              </button>
+            )}
+            {isAdmin && order.status === 'cancelado' && (
+              <button
+                type="button"
+                onClick={() => onReactivate(order.id)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Reactivar renta</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleCopySummary}
@@ -247,18 +265,27 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
         </div>
 
         {isAdmin && (
-          <div className="px-6 py-4 border-t border-stone-200 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(order.id);
-                onClose();
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Eliminar renta</span>
-            </button>
+          <div className="px-6 py-4 border-t border-rose-200/70 bg-gradient-to-r from-rose-50/70 via-white to-amber-50/70 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {order.status !== 'cancelado' && order.status !== 'recogido' && (
+                <button
+                  type="button"
+                  onClick={() => onRequestCancel(order)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>Cancelar renta</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onRequestDelete(order)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-300 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Eliminar renta</span>
+              </button>
+            </div>
 
             <button
               type="button"
@@ -266,7 +293,7 @@ export const OrderDetailDrawer: React.FC<OrderDetailDrawerProps> = ({
                 onClose();
                 onEdit(order);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-stone-800 hover:bg-stone-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-violet-200 bg-white text-xs font-bold text-violet-800 hover:bg-violet-50 transition-colors whitespace-nowrap shrink-0"
             >
               <Edit3 className="w-4 h-4" />
               <span>Editar pedido</span>

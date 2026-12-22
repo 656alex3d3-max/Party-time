@@ -1,4 +1,13 @@
-import { InventoryItem, ManagedUser, RentalOrder, SessionUser, UserRole } from '../types/rental';
+import {
+  InventoryItem,
+  ItemCategory,
+  ManagedUser,
+  PackageLineItem,
+  RentalOrder,
+  RentalPackage,
+  SessionUser,
+  UserRole,
+} from '../types/rental';
 
 let inMemoryAuthToken: string | null = null;
 
@@ -64,6 +73,7 @@ export async function loginWithCredentials(
 export async function fetchSharedState(): Promise<{
   orders: RentalOrder[];
   inventory: InventoryItem[];
+  packages: RentalPackage[];
 }> {
   return apiRequest('/api/state');
 }
@@ -96,13 +106,75 @@ export async function deleteServerOrder(id: string): Promise<{ ok: boolean }> {
   });
 }
 
+export async function createServerInventoryItem(params: {
+  name: string;
+  category: ItemCategory;
+  unitPrice: number;
+  totalStock: number;
+  description: string;
+}): Promise<{ item: InventoryItem; inventory: InventoryItem[] }> {
+  return apiRequest('/api/inventory', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
 export async function updateServerInventoryItem(
   id: string,
-  patch: { unitPrice?: number; totalStock?: number }
+  patch: {
+    name?: string;
+    category?: ItemCategory;
+    description?: string;
+    unitPrice?: number;
+    totalStock?: number;
+  }
 ): Promise<{ item: InventoryItem; inventory: InventoryItem[] }> {
   return apiRequest(`/api/inventory/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteServerInventoryItem(
+  id: string
+): Promise<{ ok: boolean; inventory: InventoryItem[] }> {
+  return apiRequest(`/api/inventory/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function createServerPackage(params: {
+  name: string;
+  description: string;
+  price: number;
+  items: PackageLineItem[];
+}): Promise<{ pkg: RentalPackage; packages: RentalPackage[] }> {
+  return apiRequest('/api/packages', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export async function updateServerPackage(
+  id: string,
+  patch: {
+    name?: string;
+    description?: string;
+    price?: number;
+    items?: PackageLineItem[];
+  }
+): Promise<{ pkg: RentalPackage; packages: RentalPackage[] }> {
+  return apiRequest(`/api/packages/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteServerPackage(
+  id: string
+): Promise<{ ok: boolean; packages: RentalPackage[] }> {
+  return apiRequest(`/api/packages/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
   });
 }
 

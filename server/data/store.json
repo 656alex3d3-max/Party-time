@@ -1,0 +1,14 @@
+{
+  "users": [
+    {
+      "id": "usr-admin-1797972479949",
+      "username": "admin",
+      "displayName": "Administrador",
+      "role": "admin",
+      "passwordHash": "f62e7c819ebb8d77da6aefe59dc2de64:164d6f12eca3d9ac5356869a644ae96954023982496fdfbc58aa401c901f0bb4fcbf6d07778c0eba7c8aa6cc554bd363651a52e9e671501e8d9f429e7aa36211",
+      "createdAt": "2026-12-22T20:48:00.104Z"
+    }
+  ],
+  "inventory": [],
+  "orders": []
+}

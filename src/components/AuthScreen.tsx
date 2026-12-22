@@ -66,10 +66,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF8F3] flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md bg-white border border-rose-200/80 rounded-2xl overflow-hidden shadow-sm">
+    <div className="min-h-screen bg-gradient-to-br from-rose-100 via-amber-50 to-teal-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md bg-white border-2 border-rose-200 rounded-3xl overflow-hidden shadow-lg">
         {/* Vibrant Party Time Header */}
-        <div className="px-6 py-6 bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 text-white">
+        <div className="px-6 py-6 bg-gradient-to-r from-rose-600 via-fuchsia-600 to-amber-500 text-white">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-white/20 text-white shrink-0">
               <PartyPopper className="w-6 h-6" />

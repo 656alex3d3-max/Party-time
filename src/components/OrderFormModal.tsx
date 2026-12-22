@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlarmClock, Minus, Plus, X } from 'lucide-react';
-import { InventoryItem, RentalLineItem, RentalOrder } from '../types/rental';
+import { AlarmClock, Boxes, Minus, PackagePlus, Plus, X } from 'lucide-react';
+import { InventoryItem, RentalLineItem, RentalOrder, RentalPackage } from '../types/rental';
 import { addDays, formatCurrency, getReservedQuantitiesOnDate, toLocalDateString } from '../utils/dateUtils';
 
 interface OrderFormModalProps {
   open: boolean;
   onClose: () => void;
   inventory: InventoryItem[];
+  packages: RentalPackage[];
   orders: RentalOrder[];
   defaultDate?: string;
   editingOrder?: RentalOrder | null;
+  onGoToInventory?: () => void;
   onSave: (
     orderData: Omit<
       RentalOrder,
@@ -23,9 +25,11 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   open,
   onClose,
   inventory,
+  packages,
   orders,
   defaultDate,
   editingOrder,
+  onGoToInventory,
   onSave,
 }) => {
   const today = toLocalDateString(new Date());
@@ -95,10 +99,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       setDepositAmount(0);
       setNotes('');
       setAlarmEnabled(true);
-      setQuantities({
-        'silla-estandar': 16,
-        'mesa-grande': 2,
-      });
+      setQuantities({});
       setCustomPrices(basePrices);
       setManualTotalOverride(null);
     }
@@ -141,13 +142,39 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setManualTotalOverride(null);
   };
 
+  const primaryChairItem = inventory.find((it) => it.category === 'sillas');
+  const primaryTableItem = inventory.find((it) => it.category === 'mesas');
+
   const addQuickPackage = (addSillas: number, addMesas: number) => {
-    setQuantities((prev) => ({
-      ...prev,
-      'silla-estandar': (prev['silla-estandar'] || 0) + addSillas,
-      'mesa-grande': (prev['mesa-grande'] || 0) + addMesas,
-    }));
+    setQuantities((prev) => {
+      const next = { ...prev };
+      if (primaryChairItem && addSillas > 0) {
+        next[primaryChairItem.id] = (next[primaryChairItem.id] || 0) + addSillas;
+      }
+      if (primaryTableItem && addMesas > 0) {
+        next[primaryTableItem.id] = (next[primaryTableItem.id] || 0) + addMesas;
+      }
+      return next;
+    });
     setManualTotalOverride(null);
+  };
+
+  const applyCustomPackage = (pkg: RentalPackage) => {
+    const nextQty = { ...quantities };
+    let pkgIndividualSum = 0;
+    for (const line of pkg.items) {
+      nextQty[line.itemId] = (nextQty[line.itemId] || 0) + line.quantity;
+      const inv = inventory.find((i) => i.id === line.itemId);
+      const unit = inv ? (customPrices[inv.id] ?? inv.unitPrice) : 0;
+      pkgIndividualSum += unit * line.quantity;
+    }
+    setQuantities(nextQty);
+    if (pkg.price !== pkgIndividualSum) {
+      const prevTotal = manualTotalOverride !== null ? manualTotalOverride : calculatedTotal;
+      setManualTotalOverride(Math.max(0, prevTotal + pkg.price));
+    } else {
+      setManualTotalOverride(null);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -364,49 +391,112 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => addQuickPackage(6, 0)}
-                className="px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-100/70 text-violet-800 text-xs font-semibold hover:bg-violet-200/70 transition-colors whitespace-nowrap"
-              >
-                + Paquete 6 sillas
-              </button>
-              <button
-                type="button"
-                onClick={() => addQuickPackage(8, 0)}
-                className="px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-100/70 text-violet-800 text-xs font-semibold hover:bg-violet-200/70 transition-colors whitespace-nowrap"
-              >
-                + Paquete 8 sillas
-              </button>
-              <button
-                type="button"
-                onClick={() => addQuickPackage(6, 1)}
-                className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-100/70 text-rose-800 text-xs font-semibold hover:bg-rose-200/70 transition-colors whitespace-nowrap"
-              >
-                + 1 Mesa grande y 6 sillas
-              </button>
-              <button
-                type="button"
-                onClick={() => addQuickPackage(8, 1)}
-                className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-100/70 text-rose-800 text-xs font-semibold hover:bg-rose-200/70 transition-colors whitespace-nowrap"
-              >
-                + 1 Mesa grande y 8 sillas
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuantities({});
-                  setManualTotalOverride(null);
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors whitespace-nowrap"
-              >
-                Limpiar todo
-              </button>
-            </div>
+            {inventory.length === 0 ? (
+              <div className="p-6 rounded-2xl border-2 border-dashed border-teal-300 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/60 text-center space-y-3">
+                <div className="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center mx-auto">
+                  <PackagePlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-stone-900">
+                    Aún no tienes artículos en tu inventario
+                  </p>
+                  <p className="text-xs text-stone-600 mt-1">
+                    Primero agrega tus propias sillas, mesas, brincabrincas, calentones o carpas para poder incluirlos en la renta.
+                  </p>
+                </div>
+                {onGoToInventory && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onGoToInventory();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 transition-colors"
+                  >
+                    <PackagePlus className="w-4 h-4" />
+                    <span>Ir a agregar inventario</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {packages.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-fuchsia-800 flex items-center gap-1.5">
+                      <Boxes className="w-3.5 h-3.5" />
+                      <span>Tus paquetes guardados (toca para agregar):</span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {packages.map((pkg) => (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          onClick={() => applyCustomPackage(pkg)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-fuchsia-300 bg-fuchsia-50 text-fuchsia-900 text-xs font-bold hover:bg-fuchsia-600 hover:text-white transition-colors whitespace-nowrap"
+                          title={pkg.items.map((l) => `${l.quantity}× ${l.name}`).join(', ')}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{pkg.name}</span>
+                          <span className="font-mono opacity-85">({formatCurrency(pkg.price)})</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-            <div className="border border-stone-200 rounded-xl divide-y divide-stone-100">
-              {inventory.map((item) => {
+                {(primaryChairItem || primaryTableItem) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {primaryChairItem && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => addQuickPackage(6, 0)}
+                          className="px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-100/70 text-violet-800 text-xs font-semibold hover:bg-violet-200/70 transition-colors whitespace-nowrap"
+                        >
+                          + Paquete 6 sillas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addQuickPackage(8, 0)}
+                          className="px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-100/70 text-violet-800 text-xs font-semibold hover:bg-violet-200/70 transition-colors whitespace-nowrap"
+                        >
+                          + Paquete 8 sillas
+                        </button>
+                      </>
+                    )}
+                    {primaryChairItem && primaryTableItem && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => addQuickPackage(6, 1)}
+                          className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-100/70 text-rose-800 text-xs font-semibold hover:bg-rose-200/70 transition-colors whitespace-nowrap"
+                        >
+                          + 1 Mesa y 6 sillas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addQuickPackage(8, 1)}
+                          className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-100/70 text-rose-800 text-xs font-semibold hover:bg-rose-200/70 transition-colors whitespace-nowrap"
+                        >
+                          + 1 Mesa y 8 sillas
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuantities({});
+                        setManualTotalOverride(null);
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition-colors whitespace-nowrap"
+                    >
+                      Limpiar todo
+                    </button>
+                  </div>
+                )}
+
+                <div className="border border-stone-200 rounded-xl divide-y divide-stone-100">
+                  {inventory.map((item) => {
                 const qty = quantities[item.id] || 0;
                 const unitPrice = customPrices[item.id] ?? item.unitPrice;
                 const alreadyReserved = reservedOnDate[item.id] || 0;
@@ -531,7 +621,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   </div>
                 );
               })}
-            </div>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Payment & Alarm Toggle */}

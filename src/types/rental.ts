@@ -27,7 +27,7 @@ export type OrderStatus = 'pendiente' | 'en_curso' | 'entregado' | 'recogido' | 
 
 export type SoundProfile = 'phone_alarm' | 'party_marimba' | 'celebration_bell' | 'dispatch_alert';
 
-export type ItemCategory = 'sillas' | 'mesas' | 'brincabrincas' | 'calentones' | 'carpas';
+export type ItemCategory = 'sillas' | 'mesas' | 'brincabrincas' | 'calentones' | 'carpas' | 'otro';
 
 export interface InventoryItem {
   id: string;
@@ -36,6 +36,21 @@ export interface InventoryItem {
   unitPrice: number;
   totalStock: number;
   description: string;
+}
+
+export interface PackageLineItem {
+  itemId: string;
+  name: string;
+  quantity: number;
+}
+
+export interface RentalPackage {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  items: PackageLineItem[];
+  createdAt: string;
 }
 
 export interface RentalLineItem {

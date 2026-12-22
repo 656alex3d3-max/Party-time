@@ -9,7 +9,22 @@ import { createServer as createViteServer } from 'vite';
 
 type Role = 'admin' | 'trabajador';
 type OrderStatus = 'pendiente' | 'en_curso' | 'entregado' | 'recogido' | 'cancelado';
-type ItemCategory = 'sillas' | 'mesas' | 'brincabrincas' | 'calentones' | 'carpas';
+type ItemCategory = 'sillas' | 'mesas' | 'brincabrincas' | 'calentones' | 'carpas' | 'otro';
+const VALID_CATEGORIES: ItemCategory[] = [
+  'sillas',
+  'mesas',
+  'brincabrincas',
+  'calentones',
+  'carpas',
+  'otro',
+];
+const VALID_ORDER_STATUSES: OrderStatus[] = [
+  'pendiente',
+  'en_curso',
+  'entregado',
+  'recogido',
+  'cancelado',
+];
 
 interface InventoryItem {
   id: string;
@@ -58,9 +73,25 @@ interface StoredUser {
   createdAt: string;
 }
 
+interface PackageLineItem {
+  itemId: string;
+  name: string;
+  quantity: number;
+}
+
+interface RentalPackage {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  items: PackageLineItem[];
+  createdAt: string;
+}
+
 interface StoreData {
   users: StoredUser[];
   inventory: InventoryItem[];
+  packages: RentalPackage[];
   orders: RentalOrder[];
 }
 
@@ -105,187 +136,12 @@ function addDays(dateStr: string, days: number): string {
   return toLocalDateString(dt);
 }
 
-function createInitialInventory(): InventoryItem[] {
-  return [
-    {
-      id: 'silla-estandar',
-      name: 'Silla (paquetes de 6 y de 8)',
-      category: 'sillas',
-      unitPrice: 20,
-      totalStock: 320,
-      description: 'Silla única estándar; disponible por paquetes de 6 o de 8 sillas',
-    },
-    {
-      id: 'mesa-grande',
-      name: 'Mesa grande (8 personas)',
-      category: 'mesas',
-      unitPrice: 140,
-      totalStock: 40,
-      description: 'Mesa grande con capacidad cómoda para 8 personas (combina con paquete de 6 u 8 sillas)',
-    },
-    {
-      id: 'brincabrinca-castillo',
-      name: 'Brincabrinca forma de castillo',
-      category: 'brincabrincas',
-      unitPrice: 850,
-      totalStock: 4,
-      description: 'Inflable infantil en forma de castillo; incluye turbina de aire e instalación',
-    },
-    {
-      id: 'calenton-intemperie',
-      name: 'Calentón para intemperie',
-      category: 'calentones',
-      unitPrice: 480,
-      totalStock: 10,
-      description: 'Calentador de gas para exterior e intemperie ideal para eventos nocturnos',
-    },
-    {
-      id: 'carpa-cerrada-6x3',
-      name: 'Carpa cerrada (6 m × 3 m)',
-      category: 'carpas',
-      unitPrice: 1100,
-      totalStock: 6,
-      description: 'Carpa cerrada con lonas laterales de 6 metros de largo por 3 metros de ancho',
-    },
-  ];
+function isValidCategory(value: unknown): value is ItemCategory {
+  return typeof value === 'string' && VALID_CATEGORIES.includes(value as ItemCategory);
 }
 
-function createInitialOrders(): RentalOrder[] {
-  const today = toLocalDateString(new Date());
-  const tomorrow = addDays(today, 1);
-  const inThreeDays = addDays(today, 3);
-  const inFiveDays = addDays(today, 5);
-  const yesterday = addDays(today, -1);
-
-  return [
-    {
-      id: 'ord-101',
-      folio: 'PT-1041',
-      clientName: 'Mariana Velasco',
-      clientPhone: '55 4821 9034',
-      eventType: 'Boda en Jardín',
-      address: 'Av. Reforma 412, Col. Juárez',
-      deliveryDate: tomorrow,
-      deliveryTime: '09:30',
-      pickupDate: addDays(tomorrow, 1),
-      pickupTime: '11:00',
-      items: [
-        { itemId: 'silla-estandar', name: 'Silla (paquetes de 6 y de 8)', quantity: 48, unitPrice: 20 },
-        { itemId: 'mesa-grande', name: 'Mesa grande (8 personas)', quantity: 6, unitPrice: 140 },
-        { itemId: 'carpa-cerrada-6x3', name: 'Carpa cerrada (6 m × 3 m)', quantity: 1, unitPrice: 1100 },
-        { itemId: 'calenton-intemperie', name: 'Calentón para intemperie', quantity: 2, unitPrice: 480 },
-      ],
-      totalAmount: 3860,
-      depositAmount: 1800,
-      status: 'pendiente',
-      notes: '6 paquetes de 8 sillas + 6 mesas grandes. Instalar carpa cerrada 6×3m y 2 calentones.',
-      alarmEnabled: true,
-      alarmAckAt: null,
-      alarmSnoozedUntil: null,
-      createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-    },
-    {
-      id: 'ord-102',
-      folio: 'PT-1042',
-      clientName: 'Carlos Mendoza',
-      clientPhone: '55 7190 2218',
-      eventType: 'Cumpleaños Infantil',
-      address: 'Calle Robles 88, Col. Del Valle',
-      deliveryDate: today,
-      deliveryTime: '13:00',
-      pickupDate: tomorrow,
-      pickupTime: '10:00',
-      items: [
-        { itemId: 'silla-estandar', name: 'Silla (paquetes de 6 y de 8)', quantity: 24, unitPrice: 20 },
-        { itemId: 'mesa-grande', name: 'Mesa grande (8 personas)', quantity: 4, unitPrice: 140 },
-        { itemId: 'brincabrinca-castillo', name: 'Brincabrinca forma de castillo', quantity: 1, unitPrice: 850 },
-      ],
-      totalAmount: 1890,
-      depositAmount: 1890,
-      status: 'entregado',
-      notes: '4 paquetes de 6 sillas + 4 mesas grandes y brincabrinca de castillo.',
-      alarmEnabled: true,
-      alarmAckAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-      alarmSnoozedUntil: null,
-      createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-    },
-    {
-      id: 'ord-103',
-      folio: 'PT-1043',
-      clientName: 'Familia Morales',
-      clientPhone: '55 3394 5510',
-      eventType: 'XV Años Nocturno',
-      address: 'Calz. Tlalpan 1950, Coapa',
-      deliveryDate: inThreeDays,
-      deliveryTime: '14:00',
-      pickupDate: addDays(inThreeDays, 1),
-      pickupTime: '10:00',
-      items: [
-        { itemId: 'silla-estandar', name: 'Silla (paquetes de 6 y de 8)', quantity: 64, unitPrice: 20 },
-        { itemId: 'mesa-grande', name: 'Mesa grande (8 personas)', quantity: 8, unitPrice: 140 },
-        { itemId: 'carpa-cerrada-6x3', name: 'Carpa cerrada (6 m × 3 m)', quantity: 2, unitPrice: 1100 },
-        { itemId: 'calenton-intemperie', name: 'Calentón para intemperie', quantity: 3, unitPrice: 480 },
-      ],
-      totalAmount: 6040,
-      depositAmount: 3000,
-      status: 'pendiente',
-      notes: '8 paquetes de 8 sillas + 8 mesas grandes. Armar 2 carpas cerradas de 6×3m.',
-      alarmEnabled: true,
-      alarmAckAt: null,
-      alarmSnoozedUntil: null,
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-    },
-    {
-      id: 'ord-104',
-      folio: 'PT-1044',
-      clientName: 'Lucía Hernández',
-      clientPhone: '55 6120 8842',
-      eventType: 'Bautizo Familiar',
-      address: 'Privada Magnolia 15, Coyoacán',
-      deliveryDate: inFiveDays,
-      deliveryTime: '10:30',
-      pickupDate: addDays(inFiveDays, 1),
-      pickupTime: '12:00',
-      items: [
-        { itemId: 'silla-estandar', name: 'Silla (paquetes de 6 y de 8)', quantity: 30, unitPrice: 20 },
-        { itemId: 'mesa-grande', name: 'Mesa grande (8 personas)', quantity: 5, unitPrice: 140 },
-        { itemId: 'brincabrinca-castillo', name: 'Brincabrinca forma de castillo', quantity: 1, unitPrice: 850 },
-      ],
-      totalAmount: 2150,
-      depositAmount: 1000,
-      status: 'pendiente',
-      notes: '5 paquetes de 6 sillas + 5 mesas grandes y 1 brincabrinca castillo.',
-      alarmEnabled: true,
-      alarmAckAt: null,
-      alarmSnoozedUntil: null,
-      createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-    },
-    {
-      id: 'ord-105',
-      folio: 'PT-1039',
-      clientName: 'Roberto Garza',
-      clientPhone: '55 9012 3400',
-      eventType: 'Posada en Terraza',
-      address: 'Blvd. Manuel Ávila Camacho 240',
-      deliveryDate: addDays(yesterday, -1),
-      deliveryTime: '16:00',
-      pickupDate: yesterday,
-      pickupTime: '11:00',
-      items: [
-        { itemId: 'silla-estandar', name: 'Silla (paquetes de 6 y de 8)', quantity: 32, unitPrice: 20 },
-        { itemId: 'mesa-grande', name: 'Mesa grande (8 personas)', quantity: 4, unitPrice: 140 },
-        { itemId: 'calenton-intemperie', name: 'Calentón para intemperie', quantity: 2, unitPrice: 480 },
-      ],
-      totalAmount: 2160,
-      depositAmount: 2160,
-      status: 'recogido',
-      notes: 'Todo recogido completo.',
-      alarmEnabled: true,
-      alarmAckAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-      alarmSnoozedUntil: null,
-      createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
-    },
-  ];
+function isValidOrderStatus(value: unknown): value is OrderStatus {
+  return typeof value === 'string' && VALID_ORDER_STATUSES.includes(value as OrderStatus);
 }
 
 function hashPassword(password: string): string {
@@ -316,8 +172,9 @@ function loadStore(): StoreData {
   if (!fs.existsSync(STORE_PATH)) {
     const initial: StoreData = {
       users: [],
-      inventory: createInitialInventory(),
-      orders: createInitialOrders(),
+      inventory: [],
+      packages: [],
+      orders: [],
     };
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
@@ -327,17 +184,16 @@ function loadStore(): StoreData {
     const parsed = JSON.parse(raw) as Partial<StoreData>;
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
-      inventory:
-        Array.isArray(parsed.inventory) && parsed.inventory.length > 0
-          ? parsed.inventory
-          : createInitialInventory(),
-      orders: Array.isArray(parsed.orders) ? parsed.orders : createInitialOrders(),
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+      packages: Array.isArray(parsed.packages) ? parsed.packages : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
     };
   } catch {
     return {
       users: [],
-      inventory: createInitialInventory(),
-      orders: createInitialOrders(),
+      inventory: [],
+      packages: [],
+      orders: [],
     };
   }
 }
@@ -470,6 +326,7 @@ async function startServer(): Promise<void> {
         type: 'init',
         orders: store.orders,
         inventory: store.inventory,
+        packages: store.packages,
         devices: getOnlineDevices(),
       })
     );
@@ -746,6 +603,7 @@ async function startServer(): Promise<void> {
     res.json({
       orders: store.orders,
       inventory: store.inventory,
+      packages: store.packages,
       devices: getOnlineDevices(),
     });
   });
@@ -857,7 +715,7 @@ async function startServer(): Promise<void> {
       items: Array.isArray(body.items) ? body.items : existing.items,
       totalAmount: body.totalAmount !== undefined ? Math.max(0, Number(body.totalAmount) || 0) : existing.totalAmount,
       depositAmount: body.depositAmount !== undefined ? Math.max(0, Number(body.depositAmount) || 0) : existing.depositAmount,
-      status: body.status || existing.status,
+      status: isValidOrderStatus(body.status) ? body.status : existing.status,
       notes: typeof body.notes === 'string' ? body.notes : existing.notes,
       alarmEnabled: body.alarmEnabled !== undefined ? Boolean(body.alarmEnabled) : existing.alarmEnabled,
       alarmAckAt: body.alarmAckAt !== undefined ? body.alarmAckAt : existing.alarmAckAt,
@@ -896,7 +754,57 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  // --- Inventory API (Admin edits prices & stock) ---
+  // --- Inventory API (Admin creates, edits & deletes custom items) ---
+  app.post('/api/inventory', requireAuth, requireAdmin, (req, res) => {
+    const body = req.body as {
+      name?: unknown;
+      category?: unknown;
+      unitPrice?: unknown;
+      totalStock?: unknown;
+      description?: unknown;
+    };
+
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length < 2) {
+      res.status(400).json({ error: 'Ingresa un nombre válido para el artículo (mínimo 2 caracteres).' });
+      return;
+    }
+
+    const category: ItemCategory = isValidCategory(body.category) ? body.category : 'otro';
+    const rawPrice = Number(body.unitPrice);
+    const unitPrice = Number.isFinite(rawPrice) ? Math.max(0, rawPrice) : 0;
+    const rawStock = Number(body.totalStock);
+    const totalStock = Number.isFinite(rawStock) ? Math.max(0, Math.floor(rawStock)) : 0;
+    const description =
+      typeof body.description === 'string' ? body.description.trim().slice(0, 220) : '';
+
+    const slug = name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+
+    const newItem: InventoryItem = {
+      id: `${slug || 'articulo'}-${crypto.randomUUID().slice(0, 6)}`,
+      name: name.slice(0, 100),
+      category,
+      unitPrice,
+      totalStock,
+      description,
+    };
+
+    store.inventory.push(newItem);
+    saveStore(store);
+
+    broadcastWs({
+      type: 'inventory:updated',
+      inventory: store.inventory,
+    });
+    res.status(201).json({ item: newItem, inventory: store.inventory });
+  });
+
   app.patch('/api/inventory/:id', requireAuth, requireAdmin, (req, res) => {
     const id = req.params.id;
     const idx = store.inventory.findIndex((i) => i.id === id);
@@ -905,17 +813,41 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const body = req.body as { unitPrice?: unknown; totalStock?: unknown };
+    const body = req.body as {
+      name?: unknown;
+      category?: unknown;
+      description?: unknown;
+      unitPrice?: unknown;
+      totalStock?: unknown;
+    };
     const current = store.inventory[idx];
+    const nextName =
+      typeof body.name === 'string' && body.name.trim().length >= 2
+        ? body.name.trim().slice(0, 100)
+        : current.name;
+    const nextCategory =
+      body.category !== undefined && isValidCategory(body.category)
+        ? body.category
+        : current.category;
+    const nextDescription =
+      typeof body.description === 'string'
+        ? body.description.trim().slice(0, 220)
+        : current.description;
+    const rawPrice = Number(body.unitPrice);
+    const rawStock = Number(body.totalStock);
+
     const updated: InventoryItem = {
       ...current,
+      name: nextName,
+      category: nextCategory,
+      description: nextDescription,
       unitPrice:
-        body.unitPrice !== undefined
-          ? Math.max(0, Number(body.unitPrice) || 0)
+        body.unitPrice !== undefined && Number.isFinite(rawPrice)
+          ? Math.max(0, rawPrice)
           : current.unitPrice,
       totalStock:
-        body.totalStock !== undefined
-          ? Math.max(0, Math.floor(Number(body.totalStock) || 0))
+        body.totalStock !== undefined && Number.isFinite(rawStock)
+          ? Math.max(0, Math.floor(rawStock))
           : current.totalStock,
     };
 
@@ -927,6 +859,164 @@ async function startServer(): Promise<void> {
       inventory: store.inventory,
     });
     res.json({ item: updated, inventory: store.inventory });
+  });
+
+  app.delete('/api/inventory/:id', requireAuth, requireAdmin, (req, res) => {
+    const id = req.params.id;
+    const before = store.inventory.length;
+    store.inventory = store.inventory.filter((i) => i.id !== id);
+    if (store.inventory.length === before) {
+      res.status(404).json({ error: 'Artículo no encontrado.' });
+      return;
+    }
+    saveStore(store);
+
+    broadcastWs({
+      type: 'inventory:updated',
+      inventory: store.inventory,
+    });
+    res.json({ ok: true, inventory: store.inventory });
+  });
+
+  // --- Custom Packages API (Admin creates, edits & deletes custom packages) ---
+  function sanitizePackageItems(rawItems: unknown): PackageLineItem[] {
+    if (!Array.isArray(rawItems)) return [];
+    const map = new Map<string, PackageLineItem>();
+    for (const raw of rawItems) {
+      if (!raw || typeof raw !== 'object') continue;
+      const entry = raw as { itemId?: unknown; name?: unknown; quantity?: unknown };
+      const itemId = typeof entry.itemId === 'string' ? entry.itemId.trim() : '';
+      const qtyNum = Number(entry.quantity);
+      const quantity = Number.isFinite(qtyNum) ? Math.floor(qtyNum) : 0;
+      if (!itemId || quantity <= 0) continue;
+      const invItem = store.inventory.find((i) => i.id === itemId);
+      const name =
+        invItem?.name ||
+        (typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim().slice(0, 100) : 'Artículo');
+      const existing = map.get(itemId);
+      if (existing) {
+        existing.quantity += quantity;
+      } else {
+        map.set(itemId, { itemId, name, quantity });
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  app.post('/api/packages', requireAuth, requireAdmin, (req, res) => {
+    const body = req.body as {
+      name?: unknown;
+      description?: unknown;
+      price?: unknown;
+      items?: unknown;
+    };
+
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length < 2) {
+      res.status(400).json({ error: 'Escribe un nombre para el paquete (mínimo 2 caracteres).' });
+      return;
+    }
+
+    const items = sanitizePackageItems(body.items);
+    if (items.length === 0) {
+      res.status(400).json({ error: 'Incluye al menos un artículo dentro del paquete.' });
+      return;
+    }
+
+    const rawPrice = Number(body.price);
+    const price = Number.isFinite(rawPrice) ? Math.max(0, rawPrice) : 0;
+    const description =
+      typeof body.description === 'string' ? body.description.trim().slice(0, 220) : '';
+
+    const newPackage: RentalPackage = {
+      id: `pkg-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
+      name: name.slice(0, 100),
+      description,
+      price,
+      items,
+      createdAt: new Date().toISOString(),
+    };
+
+    store.packages.push(newPackage);
+    saveStore(store);
+
+    broadcastWs({
+      type: 'packages:updated',
+      packages: store.packages,
+    });
+    res.status(201).json({ pkg: newPackage, packages: store.packages });
+  });
+
+  app.patch('/api/packages/:id', requireAuth, requireAdmin, (req, res) => {
+    const id = req.params.id;
+    const idx = store.packages.findIndex((p) => p.id === id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Paquete no encontrado.' });
+      return;
+    }
+
+    const current = store.packages[idx];
+    const body = req.body as {
+      name?: unknown;
+      description?: unknown;
+      price?: unknown;
+      items?: unknown;
+    };
+
+    const nextName =
+      typeof body.name === 'string' && body.name.trim().length >= 2
+        ? body.name.trim().slice(0, 100)
+        : current.name;
+    const nextDescription =
+      typeof body.description === 'string'
+        ? body.description.trim().slice(0, 220)
+        : current.description;
+    const rawPrice = Number(body.price);
+    const nextPrice =
+      body.price !== undefined && Number.isFinite(rawPrice)
+        ? Math.max(0, rawPrice)
+        : current.price;
+    const nextItems =
+      body.items !== undefined ? sanitizePackageItems(body.items) : current.items;
+
+    if (nextItems.length === 0) {
+      res.status(400).json({ error: 'El paquete debe incluir al menos un artículo.' });
+      return;
+    }
+
+    const updated: RentalPackage = {
+      ...current,
+      name: nextName,
+      description: nextDescription,
+      price: nextPrice,
+      items: nextItems,
+    };
+
+    store.packages[idx] = updated;
+    saveStore(store);
+
+    broadcastWs({
+      type: 'packages:updated',
+      packages: store.packages,
+    });
+    res.json({ pkg: updated, packages: store.packages });
+  });
+
+  app.delete('/api/packages/:id', requireAuth, requireAdmin, (req, res) => {
+    const id = req.params.id;
+    const before = store.packages.length;
+    store.packages = store.packages.filter((p) => p.id !== id);
+    if (store.packages.length === before) {
+      res.status(404).json({ error: 'Paquete no encontrado.' });
+      return;
+    }
+    saveStore(store);
+
+    broadcastWs({
+      type: 'packages:updated',
+      packages: store.packages,
+    });
+    res.json({ ok: true, packages: store.packages });
   });
 
   // --- Multi-Device Real-Time Alert Broadcast ---

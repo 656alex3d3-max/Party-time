@@ -1,10 +1,11 @@
-import { ConnectedDevice, InventoryItem, RentalOrder } from '../types/rental';
+import { ConnectedDevice, InventoryItem, RentalOrder, RentalPackage } from '../types/rental';
 
 export type RealtimeEvent =
   | {
       type: 'init';
       orders: RentalOrder[];
       inventory: InventoryItem[];
+      packages: RentalPackage[];
       devices: ConnectedDevice[];
     }
   | {
@@ -30,6 +31,10 @@ export type RealtimeEvent =
   | {
       type: 'inventory:updated';
       inventory: InventoryItem[];
+    }
+  | {
+      type: 'packages:updated';
+      packages: RentalPackage[];
     }
   | {
       type: 'alarm:broadcast';

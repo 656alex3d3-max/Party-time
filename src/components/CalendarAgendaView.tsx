@@ -12,7 +12,9 @@ import {
   PackageCheck,
   PartyPopper,
   Phone,
+  Trash2,
   Truck,
+  XCircle,
 } from 'lucide-react';
 import { InventoryItem, RentalOrder, UserRole } from '../types/rental';
 import {
@@ -37,6 +39,8 @@ interface CalendarAgendaViewProps {
   onMarkInProgress: (orderId: string) => void;
   onMarkDelivered: (orderId: string) => void;
   onMarkPickedUp: (orderId: string) => void;
+  onRequestCancelOrder: (order: RentalOrder) => void;
+  onRequestDeleteOrder: (order: RentalOrder) => void;
   onBroadcastOrderAlert: (order: RentalOrder) => void;
   leadHours: number;
 }
@@ -54,6 +58,8 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
   onMarkInProgress,
   onMarkDelivered,
   onMarkPickedUp,
+  onRequestCancelOrder,
+  onRequestDeleteOrder,
   onBroadcastOrderAlert,
   leadHours,
 }) => {
@@ -140,56 +146,56 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* KPI strip - vibrant preset Party Time tinted cards */}
+      {/* KPI strip - vibrant cheerful Party Time cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-rose-50/85 border border-rose-200 rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-rose-100 via-pink-50 to-white border-2 border-rose-200 rounded-3xl p-4 sm:p-5 flex items-start justify-between gap-3 shadow-xs">
           <div>
-            <p className="text-xs font-bold text-rose-800">Entregas de hoy</p>
-            <p className="mt-1.5 font-display text-2xl font-extrabold text-stone-900 tabular-nums">
+            <p className="text-xs font-extrabold text-rose-800">Entregas de hoy</p>
+            <p className="mt-1.5 font-display text-3xl font-extrabold text-rose-950 tabular-nums">
               {metrics.deliveriesToday}
             </p>
-            <p className="mt-1 text-xs text-rose-900/75">Eventos programados hoy</p>
+            <p className="mt-1 text-xs font-medium text-rose-800/80">Eventos programados hoy</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-rose-600 text-white shrink-0">
+          <div className="p-3 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shrink-0 shadow-xs">
             <CalendarCheck2 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-amber-100 via-yellow-50 to-white border-2 border-amber-200 rounded-3xl p-4 sm:p-5 flex items-start justify-between gap-3 shadow-xs">
           <div>
-            <p className="text-xs font-bold text-amber-800">Mañana (Alarma 24h)</p>
-            <p className="mt-1.5 font-display text-2xl font-extrabold text-amber-900 tabular-nums">
+            <p className="text-xs font-extrabold text-amber-800">Mañana (Alarma 24h)</p>
+            <p className="mt-1.5 font-display text-3xl font-extrabold text-amber-950 tabular-nums">
               {metrics.deliveriesTomorrow}
             </p>
-            <p className="mt-1 text-xs text-amber-900/75">Con aviso anticipado activo</p>
+            <p className="mt-1 text-xs font-medium text-amber-800/80">Con aviso anticipado activo</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-amber-500 text-white shrink-0">
+          <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shrink-0 shadow-xs">
             <AlarmClock className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-violet-50/85 border border-violet-200 rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white border-2 border-violet-200 rounded-3xl p-4 sm:p-5 flex items-start justify-between gap-3 shadow-xs">
           <div>
-            <p className="text-xs font-bold text-violet-800">Sillas en renta hoy</p>
-            <p className="mt-1.5 font-display text-2xl font-extrabold text-stone-900 tabular-nums">
+            <p className="text-xs font-extrabold text-violet-800">Sillas en renta hoy</p>
+            <p className="mt-1.5 font-display text-3xl font-extrabold text-violet-950 tabular-nums">
               {metrics.sillasHoy}
             </p>
-            <p className="mt-1 text-xs text-violet-900/75">Paquetes de 6 y 8 sillas</p>
+            <p className="mt-1 text-xs font-medium text-violet-800/80">Asignadas para hoy</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-violet-600 text-white shrink-0">
+          <div className="p-3 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shrink-0 shadow-xs">
             <Armchair className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-teal-50/85 border border-teal-200 rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-teal-100 via-emerald-50 to-white border-2 border-teal-200 rounded-3xl p-4 sm:p-5 flex items-start justify-between gap-3 shadow-xs">
           <div>
-            <p className="text-xs font-bold text-teal-800">Mesas y equipo hoy</p>
-            <p className="mt-1.5 font-display text-2xl font-extrabold text-stone-900 tabular-nums">
+            <p className="text-xs font-extrabold text-teal-800">Mesas y equipo hoy</p>
+            <p className="mt-1.5 font-display text-3xl font-extrabold text-teal-950 tabular-nums">
               {metrics.equipoMayorHoy}
             </p>
-            <p className="mt-1 text-xs text-teal-900/75">Mesas, carpas, castillo y calor</p>
+            <p className="mt-1 text-xs font-medium text-teal-800/80">Resto de equipo en salida</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-teal-600 text-white shrink-0">
+          <div className="p-3 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shrink-0 shadow-xs">
             <PartyPopper className="w-5 h-5" />
           </div>
         </div>
@@ -198,8 +204,8 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
       {/* Main Split: Calendar (left) + Selected Day Schedule (right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Calendar Panel */}
-        <section className="xl:col-span-7 bg-white border border-rose-200/80 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-rose-200/70 bg-gradient-to-r from-violet-100/70 via-rose-100/60 to-amber-100/60 flex flex-wrap items-center justify-between gap-3">
+        <section className="xl:col-span-7 bg-white border-2 border-rose-200/80 rounded-3xl overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-rose-200/70 bg-gradient-to-r from-violet-100 via-pink-100/80 to-amber-100 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-base sm:text-lg font-bold text-stone-900">
               {monthLabel}
             </h2>
@@ -344,8 +350,8 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
         </section>
 
         {/* Selected Day Agenda Detail */}
-        <section className="xl:col-span-5 bg-white border border-rose-200/80 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-rose-200/70 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 text-white">
+        <section className="xl:col-span-5 bg-white border-2 border-rose-200/80 rounded-3xl overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-rose-200/70 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-600 via-fuchsia-600 to-amber-500 text-white">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-rose-100">Eventos del día</p>
               <h3 className="font-display text-base font-bold text-white capitalize truncate">
@@ -521,9 +527,29 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onMarkPickedUp(order.id)}
-                            className="px-3 py-1.5 rounded-xl bg-stone-800 text-white text-xs font-semibold hover:bg-stone-900 transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
                           >
                             Marcar recogida
+                          </button>
+                        )}
+                        {userRole === 'admin' && order.status !== 'recogido' && (
+                          <button
+                            type="button"
+                            onClick={() => onRequestCancelOrder(order)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Cancelar renta</span>
+                          </button>
+                        )}
+                        {userRole === 'admin' && (
+                          <button
+                            type="button"
+                            onClick={() => onRequestDeleteOrder(order)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-300 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Eliminar</span>
                           </button>
                         )}
                       </div>
